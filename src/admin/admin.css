@@ -221,3 +221,20 @@ body:has(.adm) #root { padding-bottom: 0; background: #faf6f4; }
 .adm__move { display: flex; gap: 8px; }
 .adm__move .adm__link { flex: 1; padding: 6px 14px; }
 .adm__move .adm__link:disabled { opacity: 0.4; cursor: default; }
+/* ---------- Forgot password ---------- */
+.adm .adm__linkbtn { background: none; border: 0; padding: 4px 0; text-align: center; cursor: pointer; color: var(--maroon); font-size: 14px; font-weight: 600; }
+.adm .adm__linkbtn:hover { text-decoration: underline; }
+.adm .adm__info { margin: 0; padding: 10px 12px; border-radius: 10px; background: #eaf6ee; color: #1f6b3a; font-size: 14px; text-align: left; }
+
+.adm .adm__forgot { align-self: flex-end; margin-top: -6px; padding: 0; font-size: 13px; }
+
+/* ---------- Password show / hide eye ---------- */
+.adm .adm__pw { position: relative; }
+.adm .adm__pw input { padding-right: 48px !important; }
+.adm .adm__eye {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 36px; height: 36px;
+  background: none; border: 0; border-radius: 8px; cursor: pointer; color: #7a6a66;
+}
+.adm .adm__eye:hover { color: var(--maroon); background: rgba(142, 38, 70, 0.08); }
+.adm .adm__eye:focus-visible { outline: 2px solid var(--maroon); outline-offset: 1px; }

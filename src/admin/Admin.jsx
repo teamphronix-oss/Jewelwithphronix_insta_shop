@@ -207,7 +207,7 @@ function SliderPanel() {
       </div>
       {slides.length === 0 && (
         <p className="adm__note" style={{ display: "block", lineHeight: 1.6 }}>
-          Ajun ek pan slide nahi, mhanun website var default slides dakhavat aahet. Pahili slide add kelyavar fakt tumchya slides dakhtil.
+          No slides yet, so the website is showing the default slides. Once you add your first slide, only your own slides will be shown.
         </p>
       )}
       <ul className="adm__list">
@@ -311,19 +311,63 @@ function Panel({ email }) {
   );
 }
 
+// Password field + eye icon (show / hide)
+function PasswordField({ value, onChange, placeholder, autoComplete, label, autoFocus }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="adm__pw">
+      <input type={show ? "text" : "password"} placeholder={placeholder} value={value} onChange={onChange} autoComplete={autoComplete} aria-label={label} autoFocus={autoFocus} />
+      <button type="button" className="adm__eye" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} title={show ? "Hide password" : "Show password"}>
+        {show ? (
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 3l18 18" />
+            <path d="M10.6 5.1A10.7 10.7 0 0112 5c6 0 10 7 10 7a17.6 17.6 0 01-3.2 3.9M6.6 6.6A17.4 17.4 0 002 12s4 7 10 7c1.7 0 3.2-.4 4.5-1.1" />
+            <path d="M9.9 9.9a3 3 0 004.2 4.2" />
+          </svg>
+        ) : (
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
 export default function Admin() {
   const [session, setSession] = useState(undefined); // undefined = checking
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState("login"); // login | forgot | otp
+  const [otp, setOtp] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+  const [info, setInfo] = useState("");
+  const [recovery, setRecovery] = useState(() => sessionStorage.getItem("adminRecovery") === "1");
+  const [newPw, setNewPw] = useState("");
+  const [newPw2, setNewPw2] = useState("");
 
   useEffect(() => {
     if (!supabase) return setSession(null);
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === "PASSWORD_RECOVERY") {
+        sessionStorage.setItem("adminRecovery", "1");
+        setRecovery(true);
+      }
+      setSession(s);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // OTP resend timer
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   if (!supabase) {
     return (
@@ -348,7 +392,91 @@ export default function Admin() {
       </main>
     );
   }
+  // Email madhlya reset link varun aalyavar: navin password thev
+  if (session && recovery) {
+    async function saveNewPassword(e) {
+      e.preventDefault();
+      setErr("");
+      if (newPw.length < 8) return setErr("Password must be at least 8 characters.");
+      if (newPw !== newPw2) return setErr("Both passwords must match.");
+      setBusy(true);
+      const { error } = await supabase.auth.updateUser({ password: newPw });
+      setBusy(false);
+      if (error) return setErr(error.message);
+      sessionStorage.removeItem("adminRecovery");
+      setRecovery(false);
+      setNewPw("");
+      setNewPw2("");
+    }
+    return (
+      <main className="adm adm--login">
+        <form className="adm__form" onSubmit={saveNewPassword}>
+          <h1>New password</h1>
+          <PasswordField placeholder="New password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" label="New password" autoFocus />
+          <PasswordField placeholder="Confirm new password" value={newPw2} onChange={(e) => setNewPw2(e.target.value)} autoComplete="new-password" label="Confirm new password" />
+          {err && <p className="login__error" role="alert">{err}</p>}
+          <button type="submit" className="btn btn--solid" disabled={busy}>{busy ? "Please wait…" : "Save password"}</button>
+        </form>
+      </main>
+    );
+  }
   if (session) return <Panel email={session.user.email} />;
+
+  async function sendReset(e) {
+    e.preventDefault();
+    setErr("");
+    setInfo("");
+    const typed = email.trim().toLowerCase();
+    if (!typed) return setErr("Please enter the admin email.");
+    setBusy(true);
+    // Fakt admin email la reset mail pathva (dusrya email sathi kahi pathvat nahi, pan message sarkhach dakhva)
+    if (typed === BRAND.adminEmail.toLowerCase()) {
+      const { error } = await supabase.auth.resetPasswordForEmail(typed);
+      if (error) {
+        setBusy(false);
+        return setErr(/rate limit|too many|security purposes/i.test(error.message) ? "Too many requests. Please wait a bit and try again." : error.message);
+      }
+    }
+    setBusy(false);
+    // same screen for every email, so nobody can find out which email is the admin's
+    setOtp("");
+    setCooldown(30);
+    setMode("otp");
+    setInfo("If this is the admin email, an OTP has been sent. Check your inbox (and Spam).");
+  }
+
+  async function resendOtp() {
+    setErr("");
+    setBusy(true);
+    const typed = email.trim().toLowerCase();
+    if (typed === BRAND.adminEmail.toLowerCase()) {
+      const { error } = await supabase.auth.resetPasswordForEmail(typed);
+      if (error) {
+        setBusy(false);
+        return setErr(error.message);
+      }
+    }
+    setBusy(false);
+    setCooldown(30);
+    setInfo("A new OTP has been sent (if this is the admin email).");
+  }
+
+  async function verifyOtp(e) {
+    e.preventDefault();
+    setErr("");
+    setInfo("");
+    setBusy(true);
+    // set the flag first so the "New password" screen shows as soon as the session starts
+    sessionStorage.setItem("adminRecovery", "1");
+    setRecovery(true);
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: otp.trim(), type: "recovery" });
+    setBusy(false);
+    if (error) {
+      sessionStorage.removeItem("adminRecovery");
+      setRecovery(false);
+      return setErr("Wrong or expired OTP.");
+    }
+  }
 
   async function login(e) {
     e.preventDefault();
@@ -359,12 +487,45 @@ export default function Admin() {
     setBusy(false);
   }
 
+  if (mode === "otp") {
+    return (
+      <main className="adm adm--login">
+        <form className="adm__form" onSubmit={verifyOtp}>
+          <h1>Enter OTP</h1>
+          <p className="adm__note">Enter the OTP sent to {email.trim()}</p>
+          <input type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="OTP" maxLength={8} value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} aria-label="OTP" autoFocus />
+          {err && <p className="login__error" role="alert">{err}</p>}
+          {info && <p className="adm__note adm__info" role="status">{info}</p>}
+          <button type="submit" className="btn btn--solid" disabled={busy || otp.length < 6}>{busy ? "Please wait…" : "Verify OTP"}</button>
+          <button type="button" className="adm__link adm__linkbtn" onClick={resendOtp} disabled={busy || cooldown > 0}>{cooldown > 0 ? `Resend OTP (${cooldown}s)` : "Resend OTP"}</button>
+          <button type="button" className="adm__link adm__linkbtn" onClick={() => { setMode("login"); setErr(""); setInfo(""); setOtp(""); }}>Back to login</button>
+        </form>
+      </main>
+    );
+  }
+
+  if (mode === "forgot") {
+    return (
+      <main className="adm adm--login">
+        <form className="adm__form" onSubmit={sendReset}>
+          <h1>Forgot password</h1>
+          <input type="email" placeholder="Admin email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" aria-label="Admin email" autoFocus />
+          {err && <p className="login__error" role="alert">{err}</p>}
+          {info && <p className="adm__note adm__info" role="status">{info}</p>}
+          <button type="submit" className="btn btn--solid" disabled={busy}>{busy ? "Please wait…" : "Send OTP"}</button>
+          <button type="button" className="adm__link adm__linkbtn" onClick={() => { setMode("login"); setErr(""); setInfo(""); }}>Back to login</button>
+        </form>
+      </main>
+    );
+  }
+
   return (
     <main className="adm adm--login">
       <form className="adm__form" onSubmit={login}>
         <h1>Admin login</h1>
         <input type="email" placeholder="Admin email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" aria-label="Admin email" autoFocus />
-        <input type="password" placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" aria-label="Password" />
+        <PasswordField placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" label="Password" />
+        <button type="button" className="adm__link adm__linkbtn adm__forgot" onClick={() => { setMode("forgot"); setErr(""); }}>Forgot password?</button>
         {err && <p className="login__error" role="alert">{err}</p>}
         <button type="submit" className="btn btn--solid" disabled={busy}>{busy ? "Please wait…" : "Log in"}</button>
       </form>
