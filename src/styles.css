@@ -1520,3 +1520,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px
 .swatch-row { display: inline-flex; align-items: center; gap: 10px; }
 .swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--ink); }
 .swatch-name { font-size: 14px; color: var(--ink); }
+
+.ship__ferr { color: #c0152f; font-size: 13px; margin-top: 2px; }
+.ship__grid input[aria-invalid="true"] { border-color: #c0152f; }
