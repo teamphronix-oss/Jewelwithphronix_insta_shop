@@ -32,7 +32,7 @@ export default function Cart() {
   useEffect(() => { retryPendingOrders(); }, []);
 
   const field = (key) => ({
-    value: addr[key] || (key === "name" && user?.name ? user.name : ""),
+    value: addr[key] || "",
     onChange: (e) => { setErr(""); saveAddress({ [key]: e.target.value }); },
   });
 
@@ -50,7 +50,7 @@ export default function Cart() {
   }
 
   function orderOnWhatsApp() {
-    const a = { ...addr, name: addr.name || user?.name || "" };
+    const a = { ...addr };
     if (soldOut.length) {
       setErr(`Sold out: ${soldOut.map((l) => l.product.name).join(", ")}. Please remove ${soldOut.length === 1 ? "it" : "them"} to order.`);
       return;
