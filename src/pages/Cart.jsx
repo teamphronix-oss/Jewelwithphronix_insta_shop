@@ -23,6 +23,7 @@ export default function Cart() {
   const addr = useAddress();
   const user = useAuth();
   const [err, setErr] = useState("");
+  const [fieldErrs, setFieldErrs] = useState({}); // per-field validation messages
   const [locating, setLocating] = useState(false);
   const [placed, setPlaced] = useState(null); // { orderId, url } after ordering
   const price = priceCart(subtotal);
@@ -33,8 +34,27 @@ export default function Cart() {
 
   const field = (key) => ({
     value: addr[key] || "",
-    onChange: (e) => { setErr(""); saveAddress({ [key]: e.target.value }); },
+    name: key,
+    "aria-invalid": fieldErrs[key] ? "true" : undefined,
+    onChange: (e) => {
+      setErr("");
+      setFieldErrs((f) => (f[key] ? { ...f, [key]: "" } : f));
+      saveAddress({ [key]: e.target.value });
+    },
   });
+
+  const FieldErr = ({ k }) => (fieldErrs[k] ? <span className="ship__ferr" role="alert">{fieldErrs[k]}</span> : null);
+
+  function validateAddress(a) {
+    const errs = {};
+    if (!a.name.trim()) errs.name = "Please enter your full name.";
+    if (!/^\d{10}$/.test(a.phone.replace(/\D/g, "").slice(-10))) errs.phone = "Please enter a valid 10-digit phone number.";
+    if (!a.line.trim()) errs.line = "Please enter your house / street / area.";
+    if (!a.city.trim()) errs.city = "Please enter your city.";
+    if (!a.state.trim()) errs.state = "Please enter your state.";
+    if (!/^\d{6}$/.test(a.pincode.trim())) errs.pincode = "Please enter a valid 6-digit pincode.";
+    return errs;
+  }
 
   async function useMyLocation() {
     setLocating(true);
@@ -42,6 +62,7 @@ export default function Cart() {
     try {
       const found = await detectLocation();
       saveAddress(found);
+      setFieldErrs({});
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -55,11 +76,17 @@ export default function Cart() {
       setErr(`Sold out: ${soldOut.map((l) => l.product.name).join(", ")}. Please remove ${soldOut.length === 1 ? "it" : "them"} to order.`);
       return;
     }
-    if (!addressComplete(a)) {
-      setErr("Please fill your name, 10-digit phone, full address, city and 6-digit pincode.");
-      document.getElementById("ship-address")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const errs = validateAddress(a);
+    if (Object.keys(errs).length) {
+      setErr("");
+      setFieldErrs(errs);
+      const first = ["name", "phone", "line", "city", "state", "pincode"].find((k) => errs[k]);
+      const el = document.querySelector(`#ship-address [name="${first}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus({ preventScroll: true });
       return;
     }
+    setFieldErrs({});
     const orderId = "JWP" + Date.now().toString(36).toUpperCase();
     const phone = a.phone.replace(/\D/g, "").slice(-10);
 
@@ -185,12 +212,12 @@ export default function Cart() {
               {locating ? "Detecting location…" : "📍 Use my current location"}
             </button>
             <div className="ship__grid">
-              <label>Full name<input type="text" autoComplete="name" {...field("name")} /></label>
-              <label>Phone (10 digits)<input type="tel" inputMode="numeric" autoComplete="tel" maxLength={14} {...field("phone")} /></label>
-              <label className="ship__wide">House / street / area<input type="text" autoComplete="street-address" {...field("line")} /></label>
-              <label>City<input type="text" autoComplete="address-level2" {...field("city")} /></label>
-              <label>State<input type="text" autoComplete="address-level1" {...field("state")} /></label>
-              <label>Pincode<input type="text" inputMode="numeric" autoComplete="postal-code" maxLength={6} {...field("pincode")} /></label>
+              <label>Full name<input type="text" autoComplete="name" {...field("name")} /><FieldErr k="name" /></label>
+              <label>Phone (10 digits)<input type="tel" inputMode="numeric" autoComplete="tel" maxLength={14} {...field("phone")} /><FieldErr k="phone" /></label>
+              <label className="ship__wide">House / street / area<input type="text" autoComplete="street-address" {...field("line")} /><FieldErr k="line" /></label>
+              <label>City<input type="text" autoComplete="address-level2" {...field("city")} /><FieldErr k="city" /></label>
+              <label>State<input type="text" autoComplete="address-level1" {...field("state")} /><FieldErr k="state" /></label>
+              <label>Pincode<input type="text" inputMode="numeric" autoComplete="postal-code" maxLength={6} {...field("pincode")} /><FieldErr k="pincode" /></label>
             </div>
             {err && <p className="ship__err">{err}</p>}
           </section>

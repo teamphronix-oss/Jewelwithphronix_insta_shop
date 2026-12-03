@@ -22,7 +22,7 @@ export const useAddress = () => useSyncExternalStore(subscribe, () => addr);
 
 export const addressComplete = (a) =>
   a.name.trim() && /^\d{10}$/.test(a.phone.replace(/\D/g, "").slice(-10)) &&
-  a.line.trim() && a.city.trim() && /^\d{6}$/.test(a.pincode.trim());
+  a.line.trim() && a.city.trim() && a.state.trim() && /^\d{6}$/.test(a.pincode.trim());
 
 export function detectLocation() {
   return new Promise((resolve, reject) => {
