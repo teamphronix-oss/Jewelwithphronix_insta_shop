@@ -1516,3 +1516,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px
 }
 @keyframes skel-pulse { 50% { opacity: 0.55; } }
 .page-loading { min-height: 70vh; }
+
+.swatch-row { display: inline-flex; align-items: center; gap: 10px; }
+.swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--ink); }
+.swatch-name { font-size: 14px; color: var(--ink); }

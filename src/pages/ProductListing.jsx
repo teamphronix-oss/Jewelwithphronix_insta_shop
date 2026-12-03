@@ -202,7 +202,10 @@ function ProductPage({ selected, products }) {
 
           <div className="pdp__field">
             <p className="pdp__field-label">Colour</p>
-            <span className="pill pill--selected">{selected.colour}</span>
+            <span className="swatch-row">
+              <span className="swatch" style={{ background: selected.color }} title={selected.colour} aria-hidden="true" />
+              {selected.colour && <span className="swatch-name">{selected.colour}</span>}
+            </span>
           </div>
 
           <div className="pdp__field">

@@ -13,7 +13,7 @@ import "./admin.css";
 import { BRAND } from "../config/brand.js";
 
 const BUCKET = "product-images";
-const BLANK = { name: "", productCode: "", category: "Bracelets", mrp: "", price: "", discount: "", caption: "", clearance: false, inStock: true, images: [] };
+const BLANK = { name: "", productCode: "", category: "Bracelets", mrp: "", price: "", discount: "", caption: "", colour: "", color: "#E8A377", clearance: false, inStock: true, images: [] };
 
 // photo lahan karun (max 1000px) Supabase Storage madhe upload karto, public link det
 async function uploadImage(file, maxSize = 1000, folder = "") {
@@ -74,7 +74,7 @@ function Editor({ initial, onSave, onCancel }) {
     try {
       await onSave({
         name: f.name.trim(), productCode: String(f.productCode || "").trim(), category: f.category.trim() || "Bracelets",
-        caption: f.caption, clearance: f.clearance, inStock: f.inStock, images: f.images,
+        caption: f.caption, colour: f.colour.trim(), color: f.color, clearance: f.clearance, inStock: f.inStock, images: f.images,
         mrp: mrp || price, price,
       });
     } catch (x) {
@@ -96,6 +96,11 @@ function Editor({ initial, onSave, onCancel }) {
         <label>MRP (₹)<input type="number" min="0" value={f.mrp} onChange={(e) => onMrp(e.target.value)} /></label>
         <label>Discount (%)<input type="number" min="0" max="100" value={f.discount} onChange={(e) => onDiscount(e.target.value)} /></label>
         <label>Selling price (₹)<input type="number" min="0" value={f.price} onChange={(e) => onPrice(e.target.value)} /></label>
+      </div>
+      <div className="adm__row3">
+        <label>Colour name<input value={f.colour} onChange={(e) => set("colour", e.target.value)} placeholder="Yellow, Pearl White…" /></label>
+        <label>Bracelet colour<input type="color" value={f.color || "#E8A377"} onChange={(e) => set("color", e.target.value)} style={{ height: 42, padding: 2 }} /></label>
+        <span />
       </div>
       <label>Description<textarea rows={3} value={f.caption} onChange={(e) => set("caption", e.target.value)} /></label>
       <label className="adm__check"><input type="checkbox" checked={f.clearance} onChange={(e) => set("clearance", e.target.checked)} /> Put in <b>Stock Clearance Sale</b></label>
